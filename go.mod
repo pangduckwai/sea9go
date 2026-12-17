@@ -1,6 +1,6 @@
 module github.com/pangduckwai/sea9go
 
-go 1.25.5
+go 1.27.5
 
 require (
 	github.com/bytedance/gopkg v0.1.3
