@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 var ShouldStop error = errors.New("traversal of the current branch should stop")
@@ -13,8 +14,14 @@ type NodeType int
 
 const (
 	LEAF NodeType = iota // 0
+	STRING
+	BOOL
+	NUMERIC
+	NULL
 	LIST
+	LIST_END
 	OBJT
+	OBJT_END
 )
 
 // Traverse traverse a map[string]interface{} (e.g. from yaml/json)
@@ -22,7 +29,7 @@ func Traverse(
 	inp map[string]interface{},
 	action func(
 		NodeType, // node type
-		[]string, // keys
+		[]string, // path
 		interface{}, // value
 	) (
 		interface{},
@@ -159,4 +166,106 @@ func __traverse(
 		out = act
 	}
 	return
+}
+
+// ParseLookup parse the given lookup path to the traversal path format.
+// The lookup paths are parsed and translated as illistrated by the following examples:
+//
+//	["tree1", "node1", "node11", "ver"] -> tree1/node1/node11/ver
+//	["square[0][1]", "id"] -> square/0/1/id
+//	["list[]", "flag"] -> list/-1/flag
+func ParseLookup(inp []string) (out []string, err error) {
+	var i0, i1, off, idx int
+	for _, k := range inp {
+		i0 = strings.Index(k, "[")
+		i1 = strings.Index(k, "]")
+		if i0 > 0 && i1 > i0 {
+			out = append(out, k[:i0])
+
+			for {
+				if i1 > i0+1 { // e.g. key[999]
+					idx, err = strconv.Atoi(k[i0+1 : i1])
+					if err != nil {
+						err = fmt.Errorf("invalid path \"%v\": %v", k, err)
+						return
+					}
+				} else { // e.g. key[]
+					idx = -1
+				}
+				out = append(out, strconv.Itoa(idx))
+
+				off = i1 + 1
+				if off >= len(k) {
+					break
+				}
+				i0 = strings.Index(k[off:], "[")
+				i1 = strings.Index(k[off:], "]")
+				if i0 < 0 && i1 < 0 {
+					if i1 != len(k)-1 {
+						err = fmt.Errorf("invalid path format \"%v\"", k)
+						return
+					}
+					break
+				} else if !(i0 == 0 && i1 > 0) {
+					err = fmt.Errorf("invalid path format \"%v\" (%v %v)", k, i0, i1)
+					return
+				}
+				i0 += off
+				i1 += off
+			}
+		} else if i0 > 0 || i1 > 0 {
+			err = fmt.Errorf("invalid path syntax \"%v\" (%v %v)", k, i0, i1)
+			return
+		} else {
+			out = append(out, k)
+		}
+	}
+	return
+}
+
+func IsDigit(inp string) bool {
+	if inp == "" {
+		return false
+	}
+	for _, chr := range inp {
+		if chr < '0' || chr > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// Match match path with lookup: -1 - not match; 0 - ontrack; 1 - wildcard match; 2 - absolute match.
+// NOTE while the lookup path can have wildcard indices (/-1), path always have absolute indices (0,1,2...) only.
+func Match(lookup, path []string) (rst int) {
+	wild := false
+	lnk := len(lookup)
+	cnt := 0
+	rst = -1
+	for idx, itm := range path {
+		if idx >= lnk {
+			return 3 // TODO HERE how to handle path longer than lookup
+		}
+		if IsDigit(itm) {
+			if lookup[idx] == "-1" {
+				wild = true
+				cnt++
+				continue
+			}
+		}
+		if itm != lookup[idx] {
+			return -1
+		}
+		cnt++
+	}
+	if cnt == 0 {
+		return -1
+	}
+	if cnt == lnk {
+		if wild {
+			return 1
+		}
+		return 2
+	}
+	return 0
 }

@@ -172,10 +172,10 @@ func TestTraverse(t *testing.T) {
 	cnt := 0
 	_, err = Traverse(
 		inp,
-		func(typ NodeType, keys []string, in any) (out any, err error) {
+		func(typ NodeType, path []string, in any) (out any, err error) {
 			var sb strings.Builder
-			for _, k := range keys {
-				fmt.Fprintf(&sb, "/%v", k)
+			for _, k := range path {
+				fmt.Fprintf(&sb, "|%v", k)
 			}
 
 			if typ != LEAF {
@@ -324,6 +324,99 @@ func TestParseKey(t *testing.T) {
 		}
 	}
 	fmt.Println("TestParseKey() test passed")
+}
+
+func TestParseLookup(t *testing.T) {
+	paths := [][]string{
+		{"abc", "def[]", "ghi[3]", "jkl[][1]", "mno[2][]", "pqr[1][2][3]", "stu"},
+		{"abc", "[4]"}, {"abc", "[]"}, {"abc", "[1]def"},
+		{"abc", "def[3]g"}, {"abc", "def[]g"},
+		{"abc", "def["}, {"abc", "def]"},
+		{"abc", "def[X]"}, {"abc", "def]["},
+		{"abc", "def[0]g[3]"}, {"abc", "def[1]["}, {"abc", "def[1]]["},
+	}
+	for idx, path := range paths {
+		rst, err := ParseLookup(path)
+		switch idx {
+		case 0:
+			if err != nil || Match(rst, []string{"abc", "def", "0", "ghi", "3", "jkl", "0", "1", "mno", "2", "0", "pqr", "1", "2", "3", "stu"}) <= 0 {
+				t.Fatalf("test failed: %v (%v)", rst, err)
+			}
+		default:
+			if err == nil {
+				t.Fatalf("test failed: expecting error parsing %v, got \"%v\"", path, rst)
+			}
+		}
+		if err != nil {
+			fmt.Printf("TestParseLookup() - %v\n", err)
+		} else {
+			fmt.Printf("TestParseLookup() - %v\n", rst)
+		}
+	}
+}
+
+func TestPathMatch(t *testing.T) {
+	looks := [][]string{
+		{"abc", "def[]", "ghi[3]", "jkl[][1]", "mno[2][]", "pqr[1][2][3]", "stu"},
+		{"abc", "def[0]", "ghi[3]", "jkl[1][1]", "mno[2][2]", "pqr[1][2][3]", "stu"},
+	}
+	paths := [][]string{
+		{"abc", "def[0]", "ghi[3]", "jkl[1][1]", "mno[2][2]", "pqr[1][2][3]", "stu"},
+		{"abc", "def[0]", "ghi[2]", "jkl[1][1]"},
+		{"abc", "def[0]", "ghi[3]", "jkl[1][1]"},
+		{"abc", "def[0]", "ghi[3]", "jkl[1][2]"},
+		{"abc", "def[0]", "ghi[3]", "jkl[1][1]", "mno[2][2]", "pqr[1][2][3]", "str"},
+		{"abc", "def[0]", "ghi[3]", "jkl[1][1]", "mno[2][2]", "pqr[1][2][3]"},
+		{"abc", "def[0]", "ghi[3]", "jkl[1][1]", "mno[2][2]", "pqr[1][2][3]", "stu"},
+	}
+	var idx, mth int
+	for i, pt := range paths {
+		switch i {
+		case 6:
+			idx = 1
+		default:
+			idx = 0
+		}
+		look, err := ParseLookup(looks[idx])
+		if err != nil {
+			t.Fatal(err)
+		}
+		path, err := ParseLookup(pt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mth = Match(look, path)
+		switch i {
+		case 0:
+			if mth != 1 {
+				t.Fatalf("expects %v wildcard matching %v", path, look)
+			}
+		case 1:
+			if mth != -1 {
+				t.Fatalf("expects %v not matching %v", path, look)
+			}
+		case 2:
+			if mth != 0 {
+				t.Fatalf("expects %v is ontrack to match %v", path, look)
+			}
+		case 3:
+			if mth != -1 {
+				t.Fatalf("expects %v not matching %v", path, look)
+			}
+		case 4:
+			if mth != -1 {
+				t.Fatalf("expects %v not matching %v", path, look)
+			}
+		case 5:
+			if mth != 0 {
+				t.Fatalf("expects %v is ontrack to match %v", path, look)
+			}
+		case 6:
+			if mth != 2 {
+				t.Fatalf("expects %v exact matching %v", path, look)
+			}
+		}
+	}
 }
 
 func BenchmarkParseKey(b *testing.B) {

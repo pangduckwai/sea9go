@@ -14,7 +14,7 @@ func Traverse(
 	inp []yaml.MapItem,
 	action func(
 		traverse.NodeType, // node type
-		[]string, // keys
+		[]string, // path
 		interface{}, // value
 	) (
 		interface{}, // processed value

@@ -8,30 +8,19 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/pangduckwai/sea9go/pkg/traverse"
 )
 
-var KIND_MAP = map[byte]string{
-	'{': "START_OBJECT",
-	'}': "ENDED_OBJECT",
-	'[': "START_ARRAY",
-	']': "ENDED_ARRAY",
-	'"': "VALUE_STRING",
-	't': "VALUE_TRUE",
-	'f': "VALUE_FALSE",
-	'0': "VALUE_NUMBER",
-	'n': "VALUE_NULL",
-}
-
-func Parse(
+func Traverse(
 	reader io.Reader,
 	options jsontext.Options,
 	action func(
-		byte,
-		[]string,
-		int,
-		interface{},
+		traverse.NodeType, // node type
+		[]string, // path
+		interface{}, // value
 	) (
-		interface{},
+		interface{}, // processed value
 		error,
 	),
 ) (err error) {
@@ -39,7 +28,6 @@ func Parse(
 	var point jsontext.Pointer
 	var kind, peek jsontext.Kind
 	var paths []string
-	var depth int
 
 	parser := jsontext.NewDecoder(reader, options)
 
@@ -48,12 +36,12 @@ loop:
 		token, err = parser.ReadToken()
 		if err != nil {
 			if err == io.EOF {
+				err = nil
 				break
 			}
 			return err
 		}
 		point = parser.StackPointer()
-		depth = parser.StackDepth()
 
 		curr = token.Clone()
 		kind = token.Kind()
@@ -79,11 +67,11 @@ loop:
 					continue loop
 				}
 			}
-			action(byte(kind), paths, depth, curr.String())
+			_, err = action(traverse.STRING, paths, curr.String()) // TODO TEMP
 		case 't':
-			action(byte(kind), paths, depth, true)
+			_, err = action(traverse.BOOL, paths, true)
 		case 'f':
-			action(byte(kind), paths, depth, false)
+			_, err = action(traverse.BOOL, paths, false)
 		case '0':
 			if strings.Contains(curr.String(), ".") {
 				var f3 float32
@@ -95,10 +83,10 @@ loop:
 						if err != nil {
 							return
 						}
-						action(byte(kind), paths, depth, f6)
+						_, err = action(traverse.NUMERIC, paths, f6)
 					}
 				} else {
-					action(byte(kind), paths, depth, f3)
+					_, err = action(traverse.NUMERIC, paths, f3)
 				}
 			} else {
 				var si int64
@@ -112,14 +100,14 @@ loop:
 						if err != nil {
 							return
 						}
-						action(byte(kind), paths, depth, ui)
+						_, err = action(traverse.NUMERIC, paths, ui)
 					}
 				} else {
-					action(byte(kind), paths, depth, si)
+					_, err = action(traverse.NUMERIC, paths, si)
 				}
 			}
 		case 'n':
-			action(byte(kind), paths, depth, nil)
+			_, err = action(traverse.NULL, paths, nil)
 		case '{':
 			fallthrough
 		case '}':
@@ -128,6 +116,9 @@ loop:
 			fallthrough
 		case ']':
 		}
+		if err != nil {
+			break
+		}
 	}
-	return nil
+	return
 }

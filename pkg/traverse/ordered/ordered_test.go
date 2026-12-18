@@ -170,10 +170,10 @@ func TestTraverse(t *testing.T) {
 	cnt := 0
 	_, err = Traverse(
 		inp,
-		func(typ traverse.NodeType, keys []string, in any) (out any, err error) {
+		func(typ traverse.NodeType, path []string, in any) (out any, err error) {
 			var sb strings.Builder
-			for _, k := range keys {
-				fmt.Fprintf(&sb, "/%v", k)
+			for _, k := range path {
+				fmt.Fprintf(&sb, "|%v", k)
 			}
 
 			if typ != traverse.LEAF {
