@@ -4,6 +4,7 @@ package traverse
 import (
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 var ShouldStop error = errors.New("traversal of the current branch should stop")
@@ -15,24 +16,6 @@ const (
 	LIST
 	OBJT
 )
-
-// ParseKey parse key array (`keys`) for array index
-func ParseKey(key string) (idx int) {
-	ln := len(key)
-	if ln < 3 {
-		return -3
-	}
-	if key[0] != '[' || key[ln-1] != ']' || key[1] == '-' {
-		return -2
-	}
-	for i := 1; i < ln-1; i++ {
-		if key[i] < '0' || key[i] > '9' {
-			return -1
-		}
-		idx = idx*10 + int(key[i]-'0')
-	}
-	return idx
-}
 
 // Traverse traverse a map[string]interface{} (e.g. from yaml/json)
 func Traverse(
@@ -105,7 +88,7 @@ func _traverse(
 		}
 		nxt := make([]interface{}, len(typ))
 		for i, f := range typ {
-			itm, err = __traverse(f, action, append(keys, fmt.Sprintf("[%v]", i))...)
+			itm, err = __traverse(f, action, append(keys, strconv.Itoa(i))...)
 			if err != nil {
 				err = fmt.Errorf("[%v][%v]%v", key, i, err)
 				break
@@ -159,7 +142,7 @@ func __traverse(
 		var itm interface{}
 		nxt := make([]interface{}, len(typ))
 		for i, f := range typ {
-			itm, err = __traverse(f, action, append(keys, fmt.Sprintf("[%v]", i))...)
+			itm, err = __traverse(f, action, append(keys, strconv.Itoa(i))...)
 			if err != nil {
 				err = fmt.Errorf("[%v]%v", i, err)
 				break

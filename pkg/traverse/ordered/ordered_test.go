@@ -10,58 +10,154 @@ import (
 )
 
 func getInput() []byte {
-	return []byte(
-		"header:\n" +
-			"  version: 1.1.3\n" +
-			"  type: runner\n" +
-			"content:\n" +
-			"  logLevel: info\n" +
-			"  logFile: default\n" +
-			"  concurrent: 10\n" +
-			"  relogin: true\n" +
-			"  retry: 8\n" +
-			"  backoff: 2\n" +
-			"  wait: 5\n" +
-			"  list:\n" +
-			"  - id: 1\n" +
-			"    name: Search\n" +
-			"    path: dosrch.yaml\n" +
-			"    body:\n" +
-			"      query:\n" +
-			"        status:\n" +
-			"          $eq: Valid\n" +
-			"  - id: 2\n" +
-			"    name: Another test\n" +
-			"    path: here.json\n" +
-			"  - id: 3\n" +
-			"    name: Last test\n" +
-			"    path: there.json\n" +
-			"    body:\n" +
-			"      query:\n" +
-			"        value:\n" +
-			"        - How are you today\n" +
-			"        - I'm fine thank you\n" +
-			"        - Good to know bye\n" +
-			"  envVar:\n" +
-			"    LOG_LEVEL: logLevel\n" +
-			"    THREAD_NUM: concurrent\n" +
-			"    TLS_SERVER: serverCert\n" +
-			"  envList:\n" +
-			"  - retries:\n" +
-			"    - retry1\n" +
-			"    - retry2\n" +
-			"    - retry3\n" +
-			"  - relogin\n" +
-			"  - - tester1\n" +
-			"    - tester2\n" +
-			"    - tester3\n" +
-			"  - verifier",
-	)
+	const str = `tree0:
+  node0:
+    node00:
+      node000:
+        id: T000
+        value: "value 000"
+        amount: 100
+      node001:
+        id: T001
+        value: value 001
+        flag: true
+list:
+- id: L000
+  value: value 000
+  flag: false
+- id: L001
+  value: value 001
+  extra: null
+tree1:
+  node1:
+  - node10:
+      id: T100
+      value: value 100
+      amount: 100.234
+  - node11:
+      id: T101
+      value: value 101
+      ver: 2
+  - node12:
+      id: T102
+      value: null
+cube:
+- - - 0|0|0
+    - 0|0|1
+    - 0|0|2
+  - - 0|1|0
+    - 0|1|1
+    - 0|1|2
+  - - 0|2|0
+    - 0|2|1
+    - 0|2|2
+- - - 1|0|0
+    - 1|0|1
+    - 1|0|2
+  - - 1|1|0
+    - 1|1|1
+    - 1|1|2
+  - - 1|2|0
+    - 1|2|1
+    - 1|2|2
+- - - 2|0|0
+    - 2|0|1
+    - 2|0|2
+  - - 2|1|0
+    - 2|1|1
+    - 2|1|2
+  - - 2|2|0
+    - 2|2|1
+    - 2|2|2
+square:
+- - id: M00
+    value: value 000
+  - id: M01
+    value: value 001
+  - id: M02
+    value: value 002
+- - id: M10
+    value: value 003
+  - id: M11
+    value: value 004
+  - id: M12
+    value: value 005
+- - id: M20
+    value: value 006
+  - id: M21
+    value: value 007
+  - id: M22
+    value: value 008
+`
+	return []byte(str)
 }
 
-var verify []string = []string{
-	"1.1.3", "runner", "info", "default", "10", "true", "8", "2", "5", "1", "Search", "dosrch.yaml", "Valid", "2", "Another test", "here.json", "3", "Last test", "there.json", "How are you today", "I'm fine thank you",
-	"Good to know bye", "logLevel", "concurrent", "serverCert", "retry1", "retry2", "retry3", "relogin", "tester1", "tester2", "tester3", "verifier",
+var verify = []string{
+	"\"T000\"",
+	"\"value 000\"",
+	"I{100}",
+	"\"T001\"",
+	"\"value 001\"",
+	"B{true}",
+	"\"L000\"",
+	"\"value 000\"",
+	"B{false}",
+	"\"L001\"",
+	"\"value 001\"",
+	"<null>",
+	"\"T100\"",
+	"\"value 100\"",
+	"D{100.234}",
+	"\"T101\"",
+	"\"value 101\"",
+	"I{2}",
+	"\"T102\"",
+	"<null>",
+	"\"0|0|0\"",
+	"\"0|0|1\"",
+	"\"0|0|2\"",
+	"\"0|1|0\"",
+	"\"0|1|1\"",
+	"\"0|1|2\"",
+	"\"0|2|0\"",
+	"\"0|2|1\"",
+	"\"0|2|2\"",
+	"\"1|0|0\"",
+	"\"1|0|1\"",
+	"\"1|0|2\"",
+	"\"1|1|0\"",
+	"\"1|1|1\"",
+	"\"1|1|2\"",
+	"\"1|2|0\"",
+	"\"1|2|1\"",
+	"\"1|2|2\"",
+	"\"2|0|0\"",
+	"\"2|0|1\"",
+	"\"2|0|2\"",
+	"\"2|1|0\"",
+	"\"2|1|1\"",
+	"\"2|1|2\"",
+	"\"2|2|0\"",
+	"\"2|2|1\"",
+	"\"2|2|2\"",
+	"\"M00\"",
+	"\"value 000\"",
+	"\"M01\"",
+	"\"value 001\"",
+	"\"M02\"",
+	"\"value 002\"",
+	"\"M10\"",
+	"\"value 003\"",
+	"\"M11\"",
+	"\"value 004\"",
+	"\"M12\"",
+	"\"value 005\"",
+	"\"M20\"",
+	"\"value 006\"",
+	"\"M21\"",
+	"\"value 007\"",
+	"\"M22\"",
+	"\"value 008\"",
 }
 
 func TestTraverse(t *testing.T) {
@@ -76,12 +172,8 @@ func TestTraverse(t *testing.T) {
 		inp,
 		func(typ traverse.NodeType, keys []string, in any) (out any, err error) {
 			var sb strings.Builder
-			sb.WriteString(keys[0])
-			for _, k := range keys[1:] {
-				if k[0] != '[' {
-					sb.WriteString(".")
-				}
-				sb.WriteString(k)
+			for _, k := range keys {
+				fmt.Fprintf(&sb, "/%v", k)
 			}
 
 			if typ != traverse.LEAF {
@@ -93,12 +185,35 @@ func TestTraverse(t *testing.T) {
 				return
 			}
 
-			out = fmt.Sprintf("%v", in)
+			out = "<null>"
+			if in != nil {
+				switch typ := in.(type) {
+				case bool:
+					out = fmt.Sprintf("B{%v}", typ)
+				case int:
+					out = fmt.Sprintf("I{%v}", typ)
+				case int16:
+					out = fmt.Sprintf("J{%v}", typ)
+				case int32:
+					out = fmt.Sprintf("K{%v}", typ)
+				case int64:
+					out = fmt.Sprintf("L{%v}", typ)
+				case uint64:
+					out = fmt.Sprintf("U{%v}", typ)
+				case float32:
+					out = fmt.Sprintf("F{%v}", typ)
+				case float64:
+					out = fmt.Sprintf("D{%v}", typ)
+				case string:
+					out = fmt.Sprintf("\"%v\"", typ)
+				default:
+					out = fmt.Sprintf("?{%v}", typ)
+				}
+			}
 			if out != verify[cnt] {
-				t.Fatalf("TestTraverse() %v %v vs %v", cnt, out, verify[cnt])
+				t.Fatalf("TestTraverse() %v: expects '%v' but was '%v'", cnt, verify[cnt], out)
 			}
 			cnt++
-
 			fmt.Printf("TestTraverse() %19v %v\n", out, sb.String())
 			return
 		},

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const jSON0 = `{
+const input = `{
 	"tree0": {
 		"node0": {
 			"node00": {
@@ -103,42 +103,42 @@ const jSON0 = `{
 	"square": [
 		[
 			{
-				"id": "M000",
+				"id": "M00",
 				"value": "value 000"
 			}, {
-				"id": "M001",
+				"id": "M01",
 				"value": "value 001"
 			}, {
-				"id": "M002",
+				"id": "M02",
 				"value": "value 002"
 			}
 		], [
 			{
-				"id": "M003",
+				"id": "M10",
 				"value": "value 003"
 			}, {
-				"id": "M004",
+				"id": "M11",
 				"value": "value 004"
 			}, {
-				"id": "M005",
+				"id": "M12",
 				"value": "value 005"
 			}
 		], [
 			{
-				"id": "M006",
+				"id": "M20",
 				"value": "value 006"
 			}, {
-				"id": "M007",
+				"id": "M21",
 				"value": "value 007"
 			}, {
-				"id": "M008",
+				"id": "M22",
 				"value": "value 008"
 			}
 		]
 	]
 }`
 
-var eXPECTS0 = []string{
+var verify = []string{
 	"\"T000\"",
 	"\"value 000\"",
 	"I{100}",
@@ -186,39 +186,39 @@ var eXPECTS0 = []string{
 	"\"2|2|0\"",
 	"\"2|2|1\"",
 	"\"2|2|2\"",
-	"\"M000\"",
+	"\"M00\"",
 	"\"value 000\"",
-	"\"M001\"",
+	"\"M01\"",
 	"\"value 001\"",
-	"\"M002\"",
+	"\"M02\"",
 	"\"value 002\"",
-	"\"M003\"",
+	"\"M10\"",
 	"\"value 003\"",
-	"\"M004\"",
+	"\"M11\"",
 	"\"value 004\"",
-	"\"M005\"",
+	"\"M12\"",
 	"\"value 005\"",
-	"\"M006\"",
+	"\"M20\"",
 	"\"value 006\"",
-	"\"M007\"",
+	"\"M21\"",
 	"\"value 007\"",
-	"\"M008\"",
+	"\"M22\"",
 	"\"value 008\"",
 }
 
 func TestParse(t *testing.T) {
 	cnt := 0
 	err := Parse(
-		strings.NewReader(jSON0), nil,
+		strings.NewReader(input), nil,
 		func(
-			kind byte, path []string, depth int, inp interface{},
+			kind byte, path []string, depth int, in any,
 		) (
-			out interface{},
+			out any,
 			err error,
 		) {
 			val := "<null>"
-			if inp != nil {
-				switch typ := inp.(type) {
+			if in != nil {
+				switch typ := in.(type) {
 				case bool:
 					val = fmt.Sprintf("B{%v}", typ)
 				case int64:
@@ -236,8 +236,8 @@ func TestParse(t *testing.T) {
 				}
 			}
 			fmt.Printf("%-12v - %12v: %-12v (%v) %v\n", KIND_MAP[byte(kind)], path[len(path)-1], val, depth, path)
-			if val != eXPECTS0[cnt] {
-				log.Fatalf("expects '%v' but was '%v'", eXPECTS0[cnt], val)
+			if val != verify[cnt] {
+				log.Fatalf("expects '%v' but was '%v'", verify[cnt], val)
 			}
 			cnt++
 			return

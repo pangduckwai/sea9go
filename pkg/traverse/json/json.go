@@ -1,3 +1,4 @@
+// Package json implements JSON traversal using the 'jsontext' interface.
 package json
 
 import (

@@ -3,6 +3,7 @@ package ordered
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/pangduckwai/sea9go/pkg/traverse"
 	"gopkg.in/yaml.v2"
@@ -77,7 +78,7 @@ func _traverse(
 		}
 		nxt := make([]interface{}, len(typ))
 		for i, f := range typ {
-			itm, err = __traverse(f, action, append(keys, fmt.Sprintf("[%v]", i))...)
+			itm, err = __traverse(f, action, append(keys, strconv.Itoa(i))...)
 			if err != nil {
 				err = fmt.Errorf("[%v][%v]%v", key, i, err)
 				break
@@ -131,7 +132,7 @@ func __traverse(
 		var itm interface{}
 		nxt := make([]interface{}, len(typ))
 		for i, f := range typ {
-			itm, err = __traverse(f, action, append(keys, fmt.Sprintf("[%v]", i))...)
+			itm, err = __traverse(f, action, append(keys, strconv.Itoa(i))...)
 			if err != nil {
 				err = fmt.Errorf("[%v]%v", i, err)
 				break
