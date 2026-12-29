@@ -38,6 +38,9 @@ an utility to lookup from a given slice the best match(es) of a given input.
 ### `traverse`
 implements traversal of `map[string]any` structures (e.g. from `json`/`yaml`).
 
+### `json`
+implements json traversal with the `encoding/json/jsontext` interface
+
 ### `traverse`/`ordered`
 implements traversal of `[]yaml.MapItem` structures from yaml while keeping items order of the file.
 

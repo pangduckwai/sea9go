@@ -109,12 +109,13 @@ loop:
 		case 'n':
 			_, err = action(traverse.NULL, paths, nil)
 		case '{':
-			fallthrough
+			_, err = action(traverse.OBJT, paths, token)
 		case '}':
-			fallthrough
+			_, err = action(traverse.OBJT_END, paths, nil)
 		case '[':
-			fallthrough
+			_, err = action(traverse.LIST, paths, token)
 		case ']':
+			_, err = action(traverse.LIST_END, paths, nil)
 		}
 		if err != nil {
 			break

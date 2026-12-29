@@ -8,7 +8,7 @@ import (
 	"github.com/pangduckwai/sea9go/pkg/traverse"
 )
 
-const input = `{
+const jSON = `{
 	"tree0": {
 		"node0": {
 			"node00": {
@@ -143,13 +143,14 @@ const input = `{
 				"id": "L100",
 				"payload": [
 					{
-						"value": "L100a"
+						"value": "v100a"
 					},
 					{
-						"value": "L100b"
+						"key": "k100b",
+						"value": "v100b"
 					},
 					{
-						"value": "L100c"
+						"value": "v100c"
 					}
 				]
 			},
@@ -167,13 +168,16 @@ const input = `{
 				"id": "L101",
 				"payload": [
 					{
-						"value": "L101a"
+						"key": "k101a",
+						"value": "v101a"
 					},
 					{
-						"value": "L101b"
+						"key": "k101b",
+						"value": "v101b"
 					},
 					{
-						"value": "L101c"
+						"key": "k101c",
+						"value": "v101c"
 					}
 				]
 			}
@@ -183,10 +187,11 @@ const input = `{
 				"id": "L102",
 				"payload": [
 					{
-						"value": "L102a"
+						"key": "k102a",
+						"value": "v102a"
 					},
 					{
-						"value": "L102b"
+						"value": "v102b"
 					}
 				]
 			}
@@ -194,7 +199,7 @@ const input = `{
 	]
 }`
 
-var verify = []string{
+var eXPECTED = []string{
 	"\"T000\"",
 	"\"value 000\"",
 	"I{100}",
@@ -261,18 +266,23 @@ var verify = []string{
 	"\"M22\"",
 	"\"value 008\"",
 	"\"L100\"",
-	"\"L100a\"",
-	"\"L100b\"",
-	"\"L100c\"",
+	"\"v100a\"",
+	"\"k100b\"",
+	"\"v100b\"",
+	"\"v100c\"",
 	"\"nil\"",
 	"\"none\"",
 	"\"L101\"",
-	"\"L101a\"",
-	"\"L101b\"",
-	"\"L101c\"",
+	"\"k101a\"",
+	"\"v101a\"",
+	"\"k101b\"",
+	"\"v101b\"",
+	"\"k101c\"",
+	"\"v101c\"",
 	"\"L102\"",
-	"\"L102a\"",
-	"\"L102b\"",
+	"\"k102a\"",
+	"\"v102a\"",
+	"\"v102b\"",
 }
 
 var KIND_MAP = map[traverse.NodeType]string{
@@ -286,13 +296,23 @@ var KIND_MAP = map[traverse.NodeType]string{
 	traverse.NULL:     "VALUE_NULL",
 }
 
+func _latestListPath(path []string) string {
+	idx := -1
+	for idx = len(path) - 1; idx >= 0; idx-- {
+		if traverse.IsDigit(path[idx]) {
+			break
+		}
+	}
+	return fmt.Sprintf("%v", path[:idx+1])
+}
+
 func _lookupTest(
 	display string,
 	lookups [][]string,
 	expected int,
-	validate func(traverse.NodeType, []string, any, int, int) (bool, error),
+	validate func(traverse.NodeType, []string, any, bool, int, int, int) (bool, error),
 ) (err error) {
-	var count, matchCount int
+	var totalCount, totalMatchCount int
 
 	var lookupPaths [][]string
 	var lookupPath []string
@@ -304,57 +324,105 @@ func _lookupTest(
 		lookupPaths = append(lookupPaths, lookupPath)
 	}
 
+	var listGroupSeq int = -1
+	var listGroupIdx map[string]int = make(map[string]int)
+
 	err = Traverse(
-		strings.NewReader(input), nil,
-		func(typ traverse.NodeType, path []string, in any) (out any, errr error) {
-			out = "<null>"
-			if in != nil {
-				switch typ := in.(type) {
-				case bool:
-					out = fmt.Sprintf("B{%v}", typ)
-				case int64:
-					out = fmt.Sprintf("I{%v}", typ)
-				case uint64:
-					out = fmt.Sprintf("U{%v}", typ)
-				case float32:
-					out = fmt.Sprintf("F{%v}", typ)
-				case float64:
-					out = fmt.Sprintf("D{%v}", typ)
-				case string:
-					out = fmt.Sprintf("\"%v\"", typ)
-				default:
-					out = fmt.Sprintf("?{%v}", typ)
+		strings.NewReader(jSON), nil,
+		func(nodeType traverse.NodeType, nodePath []string, nodeValue any) (out any, errr error) {
+			var isLeaf bool
+			switch nodeType {
+			case traverse.OBJT:
+				fallthrough
+			case traverse.OBJT_END:
+				fallthrough
+			case traverse.LIST:
+				fallthrough
+			case traverse.LIST_END:
+				isLeaf = false
+			default:
+				isLeaf = true
+			}
+
+			isMatched := false
+			matched := make([]byte, 0) // NOTE: using 'byte' here for display purposes
+			matchCnt := 0
+			for _, look := range lookupPaths {
+				mtch := traverse.Match(look, nodePath)
+				matched = append(matched, byte(mtch+48))
+				if mtch > 0 {
+					matchCnt++
 				}
 			}
 
-			matched := false
-			for idx, look := range lookupPaths {
-				if traverse.Match(look, path) > 0 {
-					if validate != nil {
-						matched, errr = validate(typ, path, out, count, idx)
+			if isLeaf {
+				out = "<null>"
+				if nodeValue != nil {
+					switch typ := nodeValue.(type) {
+					case bool:
+						out = fmt.Sprintf("B{%v}", typ)
+					case int64:
+						out = fmt.Sprintf("I{%v}", typ)
+					case uint64:
+						out = fmt.Sprintf("U{%v}", typ)
+					case float32:
+						out = fmt.Sprintf("F{%v}", typ)
+					case float64:
+						out = fmt.Sprintf("D{%v}", typ)
+					case string:
+						out = fmt.Sprintf("\"%v\"", typ)
+					default:
+						out = fmt.Sprintf("?{%v}", typ)
 					}
-					if errr != nil {
-						return
+				}
+
+				if lookups == nil || matchCnt > 0 {
+					for idx, mtch := range matched {
+						if mtch < '1' {
+							continue
+						}
+						if lookups != nil {
+							totalMatchCount++
+
+							latest := _latestListPath(nodePath)
+							if _, found := listGroupIdx[latest]; !found {
+								listGroupIdx[latest] = listGroupSeq
+								listGroupSeq++
+							}
+						}
+						if validate != nil {
+							isMatched, errr = validate(nodeType, nodePath, out, mtch > '0', totalCount, idx, listGroupSeq)
+							if errr != nil {
+								return
+							}
+							if !isMatched {
+								errr = fmt.Errorf("validation failed: %v %v value=%v position=%v lookup=%v (%c)", KIND_MAP[nodeType], nodePath, out, totalCount, idx, mtch)
+								return
+							}
+						}
 					}
-					matchCount++
 				}
-			}
+				if display != "" {
+					strPaths := fmt.Sprintf("%v", nodePath)
+					lstPath := fmt.Sprintf("\"%v\"", nodePath[len(nodePath)-1])
+					matchedStr := ""
+					if matchCnt > 0 {
+						matchedStr = " *** MATCHED ***"
+					}
+					fmt.Printf("%v %-12v [%3v] [%3v] %-13v %-12v %-35v %c%v\n", display, KIND_MAP[nodeType], totalCount, listGroupSeq, lstPath, out, strPaths, matched, matchedStr)
+				}
 
-			if lookups == nil && validate != nil {
-				matched, errr = validate(typ, path, out, count, -1)
-				if errr != nil {
-					return
+				totalCount++
+			} else {
+				if display != "" {
+					strPaths := fmt.Sprintf("%v", nodePath)
+					lstPath := ""
+					if len(nodePath) > 0 {
+						lstPath = fmt.Sprintf("\"%v\"", nodePath[len(nodePath)-1])
+					}
+					fmt.Printf("%v %-12v [%3v] [%3v] %-26v %-35v %c\n", display, KIND_MAP[nodeType], totalCount, listGroupSeq, lstPath, strPaths, matched)
 				}
 			}
-
-			if display != "" {
-				found := ""
-				if matched {
-					found = " *** MATCHED ***"
-				}
-				fmt.Printf("%v %-12v - %12v: %-12v %v%v\n", display, KIND_MAP[typ], path[len(path)-1], out, path, found)
-			}
-			count++
 			return
 		},
 	)
@@ -362,8 +430,8 @@ func _lookupTest(
 		return
 	}
 
-	if expected >= 0 && expected != matchCount {
-		err = fmt.Errorf("expecting %v matches, got %v", expected, matchCount)
+	if expected >= 0 && expected != totalMatchCount {
+		err = fmt.Errorf("expecting %v matches, got %v", expected, totalMatchCount)
 	}
 	return
 }
@@ -371,12 +439,12 @@ func _lookupTest(
 func TestTraverse(t *testing.T) {
 	err := _lookupTest(
 		"", nil, -1,
-		func(typ traverse.NodeType, path []string, val any, cnt, idx int) (bool, error) {
-			var errr error
-			if fmt.Sprintf("%v", val) != verify[cnt] {
-				errr = fmt.Errorf("expects '%v' but was '%v'", verify[cnt], val)
+		func(nodeType traverse.NodeType, nodePath []string, nodeValue any, lookupMatched bool, nodeIdx, lookupIdx, lookupSeq int) (bool, error) {
+			var err error
+			if fmt.Sprintf("%v", nodeValue) != eXPECTED[nodeIdx] {
+				err = fmt.Errorf("expects '%v' but was '%v'", eXPECTED[nodeIdx], nodeValue)
 			}
-			return true, errr
+			return true, err
 		},
 	)
 	if err != nil {
@@ -393,27 +461,151 @@ func TestLookup01(t *testing.T) {
 		{"cube[2][0][]"},
 	}
 	err := _lookupTest(
-		"TestLookup01()", lookups, 15,
-		func(typ traverse.NodeType, path []string, val any, cnt, idx int) (matched bool, errr error) {
-			var look, curr []string
-			if fmt.Sprintf("%v", val) != verify[cnt] {
-				errr = fmt.Errorf("expects '%v' but was '%v'", verify[cnt], val)
+		"", lookups, 15,
+		func(nodeType traverse.NodeType, nodePath []string, nodeValue any, lookupMatched bool, nodeIdx, lookupIdx, lookupSeq int) (valid bool, err error) {
+			if fmt.Sprintf("%v", nodeValue) != eXPECTED[nodeIdx] {
+				err = fmt.Errorf("expects '%v' but was '%v'", eXPECTED[nodeIdx], nodeValue)
 				return
 			}
-			look, errr = traverse.ParseLookup(lookups[idx])
-			if errr != nil {
+
+			if lookupMatched {
+				str := fmt.Sprintf("%v", nodeValue)
+				switch nodeIdx {
+				case 5:
+					valid = (lookupIdx == 0) && (lookupSeq == 0) && (str == "B{true}")
+				case 6:
+					valid = (lookupIdx == 1) && (lookupSeq == 1) && (str == "\"L000\"")
+				case 9:
+					valid = (lookupIdx == 1) && (lookupSeq == 2) && (str == "\"L001\"")
+				case 31:
+					valid = (lookupIdx == 3) && (lookupSeq == 3) && (str == "\"1|0|2\"")
+				case 38:
+					valid = (lookupIdx == 4) && (lookupSeq == 4) && (str == "\"2|0|0\"")
+				case 39:
+					valid = (lookupIdx == 4) && (lookupSeq == 5) && (str == "\"2|0|1\"")
+				case 40:
+					valid = (lookupIdx == 4) && (lookupSeq == 6) && (str == "\"2|0|2\"")
+				case 66:
+					valid = (lookupIdx == 2) && (lookupSeq == 7) && (str == "\"v100a\"")
+				case 68:
+					valid = (lookupIdx == 2) && (lookupSeq == 8) && (str == "\"v100b\"")
+				case 69:
+					valid = (lookupIdx == 2) && (lookupSeq == 9) && (str == "\"v100c\"")
+				case 74:
+					valid = (lookupIdx == 2) && (lookupSeq == 10) && (str == "\"v101a\"")
+				case 76:
+					valid = (lookupIdx == 2) && (lookupSeq == 11) && (str == "\"v101b\"")
+				case 78:
+					valid = (lookupIdx == 2) && (lookupSeq == 12) && (str == "\"v101c\"")
+				case 81:
+					valid = (lookupIdx == 2) && (lookupSeq == 13) && (str == "\"v102a\"")
+				case 82:
+					valid = (lookupIdx == 2) && (lookupSeq == 14) && (str == "\"v102b\"")
+				}
+			}
+
+			return
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLookup02(t *testing.T) {
+	lookups := [][]string{
+		{"list1[]", "node20", "payload[]", "key"},
+		{"list1[]", "node20", "payload[]", "value"},
+	}
+	err := _lookupTest(
+		"", lookups, 13,
+		func(nodeType traverse.NodeType, nodePath []string, nodeValue any, lookupMatch bool, nodeIdx, lookupIdx, lookupSeq int) (valid bool, err error) {
+			if fmt.Sprintf("%v", nodeValue) != eXPECTED[nodeIdx] {
+				err = fmt.Errorf("expects '%v' but was '%v'", eXPECTED[nodeIdx], nodeValue)
 				return
 			}
-			curr, errr = traverse.ParseLookup(path)
-			if errr != nil {
+
+			if lookupMatch {
+				str := fmt.Sprintf("%v", nodeValue)
+				switch nodeIdx {
+				case 66:
+					valid = (lookupIdx == 1) && (lookupSeq == 0) && (str == "\"v100a\"")
+				case 67:
+					valid = (lookupIdx == 0) && (lookupSeq == 1) && (str == "\"k100b\"")
+				case 68:
+					valid = (lookupIdx == 1) && (lookupSeq == 1) && (str == "\"v100b\"")
+				case 69:
+					valid = (lookupIdx == 1) && (lookupSeq == 2) && (str == "\"v100c\"")
+				case 73:
+					valid = (lookupIdx == 0) && (lookupSeq == 3) && (str == "\"k101a\"")
+				case 74:
+					valid = (lookupIdx == 1) && (lookupSeq == 3) && (str == "\"v101a\"")
+				case 75:
+					valid = (lookupIdx == 0) && (lookupSeq == 4) && (str == "\"k101b\"")
+				case 76:
+					valid = (lookupIdx == 1) && (lookupSeq == 4) && (str == "\"v101b\"")
+				case 77:
+					valid = (lookupIdx == 0) && (lookupSeq == 5) && (str == "\"k101c\"")
+				case 78:
+					valid = (lookupIdx == 1) && (lookupSeq == 5) && (str == "\"v101c\"")
+				case 80:
+					valid = (lookupIdx == 0) && (lookupSeq == 6) && (str == "\"k102a\"")
+				case 81:
+					valid = (lookupIdx == 1) && (lookupSeq == 6) && (str == "\"v102a\"")
+				case 82:
+					valid = (lookupIdx == 1) && (lookupSeq == 7) && (str == "\"v102b\"")
+				}
+			}
+
+			return
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLookup03(t *testing.T) {
+	lookups := [][]string{
+		{"list1[0]", "node20", "payload[]", "key"},
+		{"list1[0]", "node20", "payload[]", "value"},
+		{"list1[2]", "node20", "payload[]", "key"},
+		{"list1[2]", "node20", "payload[]", "value"},
+	}
+	err := _lookupTest(
+		"", lookups, 10,
+		func(nodeType traverse.NodeType, nodePath []string, nodeValue any, lookupMatch bool, nodeIdx, lookupIdx, lookupSeq int) (valid bool, err error) {
+			if fmt.Sprintf("%v", nodeValue) != eXPECTED[nodeIdx] {
+				err = fmt.Errorf("expects '%v' but was '%v'", eXPECTED[nodeIdx], nodeValue)
 				return
 			}
-			switch traverse.Match(look, curr) {
-			case 1:
-				fallthrough
-			case 2:
-				matched = true
+
+			if lookupMatch {
+				str := fmt.Sprintf("%v", nodeValue)
+				switch nodeIdx {
+				case 66:
+					valid = (lookupIdx == 1) && (lookupSeq == 0) && (str == "\"v100a\"")
+				case 67:
+					valid = (lookupIdx == 0) && (lookupSeq == 1) && (str == "\"k100b\"")
+				case 68:
+					valid = (lookupIdx == 1) && (lookupSeq == 1) && (str == "\"v100b\"")
+				case 69:
+					valid = (lookupIdx == 1) && (lookupSeq == 2) && (str == "\"v100c\"")
+				case 73:
+					valid = (lookupIdx == 2) && (lookupSeq == 3) && (str == "\"k101a\"")
+				case 74:
+					valid = (lookupIdx == 3) && (lookupSeq == 3) && (str == "\"v101a\"")
+				case 75:
+					valid = (lookupIdx == 2) && (lookupSeq == 4) && (str == "\"k101b\"")
+				case 76:
+					valid = (lookupIdx == 3) && (lookupSeq == 4) && (str == "\"v101b\"")
+				case 77:
+					valid = (lookupIdx == 2) && (lookupSeq == 5) && (str == "\"k101c\"")
+				case 78:
+					valid = (lookupIdx == 3) && (lookupSeq == 5) && (str == "\"v101c\"")
+				}
 			}
+
 			return
 		},
 	)
